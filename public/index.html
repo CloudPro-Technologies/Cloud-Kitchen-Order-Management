@@ -41,7 +41,7 @@
       <main class="main-content" id="dashboard">
         <header class="page-header">
           <div>
-            <p class="eyebrow" id="today"></p>
+            <p class="eyebrow" id="today" aria-live="polite"></p>
             <h1>Kitchen overview</h1>
             <p class="subtitle" id="headerSummary">Keep every table moving smoothly.</p>
           </div>
@@ -72,11 +72,11 @@
 
     <dialog class="order-modal" id="orderModal">
       <form id="orderForm">
-        <div class="modal-header"><div><p class="eyebrow">NEW KITCHEN TICKET</p><h2>Create an order</h2></div><button class="icon-button" type="button" id="closeModal" aria-label="Close">×</button></div>
-        <label>Table <select id="orderTable" required></select></label>
+        <div class="modal-header"><div><p class="eyebrow" id="modalEyebrow">NEW KITCHEN TICKET</p><h2 id="modalTitle">Create an order</h2></div><button class="icon-button" type="button" id="closeModal" aria-label="Close">×</button></div>
+        <label>Table <select id="orderTable" required></select><small class="hidden" id="tableLockMessage">The table is fixed after an order is created.</small></label>
         <label>Items <textarea id="orderItems" required placeholder="Example: 2 × Veg burger, 1 × fries"></textarea><small>Separate items with commas.</small></label>
         <label>Kitchen note <input id="orderNote" type="text" placeholder="Example: No onions in burger" /></label>
-        <div class="modal-actions"><button class="secondary-button" type="button" id="cancelModal">Cancel</button><button class="primary-button" type="submit">Create order</button></div>
+        <div class="modal-actions"><button class="secondary-button" type="button" id="cancelModal">Cancel</button><button class="primary-button" type="submit" id="orderSubmit">Create order</button></div>
       </form>
     </dialog>
 

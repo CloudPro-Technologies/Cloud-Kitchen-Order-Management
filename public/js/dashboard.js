@@ -3,6 +3,7 @@ const workflow = ["new", "confirmed", "preparing", "ready"];
 const statusLabel = { new: "New", confirmed: "Confirmed", preparing: "Preparing", ready: "Ready", completed: "Completed" };
 let activeView = "active";
 let selectedTable = "all";
+let editingOrderId = null;
 let orders = [
   { id: 1042, table: 1, items: ["2 × Veg burger", "1 × Masala fries"], note: "No onions in one burger", status: "new", createdAt: "2026-12-02T12:32:00", completedAt: null },
   { id: 1041, table: 3, items: ["1 × Paneer wrap", "2 × Iced tea"], note: "", status: "confirmed", createdAt: "2026-12-02T12:26:00", completedAt: null },
@@ -22,8 +23,8 @@ function populateTableOptions() {
 
 function renderTables() {
   $("#tableList").innerHTML = tables.map((table) => {
-    const current = orders.find((order) => order.table === table && order.status !== "completed");
-    return `<button class="table-button ${selectedTable === String(table) ? "active" : ""}" data-table="${table}"><span><strong>Table ${table}</strong><small>${current ? `Order #${current.id}` : "Available"}</small></span><span class="availability ${current ? "busy" : ""}"></span></button>`;
+    const hasActiveOrder = orders.some((order) => order.table === table && order.status !== "completed");
+    return `<button class="table-button ${selectedTable === String(table) ? "active" : ""}" data-table="${table}"><strong>Table ${table}</strong><span class="availability ${hasActiveOrder ? "busy" : ""}"></span></button>`;
   }).join("");
 }
 
@@ -74,6 +75,23 @@ function renderStats() {
 }
 
 function render() { renderTables(); renderOrders(); renderStats(); }
+function openOrderModal(order = null) {
+  editingOrderId = order?.id ?? null;
+  $("#orderForm").reset();
+  $("#orderTable").disabled = Boolean(order);
+  $("#tableLockMessage").classList.toggle("hidden", !order);
+  $("#modalEyebrow").textContent = order ? `EDITING ORDER #${order.id}` : "NEW KITCHEN TICKET";
+  $("#modalTitle").textContent = order ? "Edit order" : "Create an order";
+  $("#orderSubmit").textContent = order ? "Save changes" : "Create order";
+  if (order) {
+    $("#orderTable").value = String(order.table);
+    $("#orderItems").value = order.items.join(", ");
+    $("#orderNote").value = order.note;
+  } else if (selectedTable !== "all") {
+    $("#orderTable").value = selectedTable;
+  }
+  $("#orderModal").showModal();
+}
 function setView(view) {
   activeView = view;
   $("#statusFilter").parentElement.classList.toggle("hidden", view === "completed");
@@ -83,7 +101,19 @@ function setView(view) {
   render();
 }
 
-$("#today").textContent = new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
+function updateCurrentDateTime() {
+  $("#today").textContent = new Intl.DateTimeFormat("en-AU", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit"
+  }).format(new Date());
+}
+
+updateCurrentDateTime();
+setInterval(updateCurrentDateTime, 1000);
 populateTableOptions();
 render();
 
@@ -91,8 +121,8 @@ document.querySelectorAll(".nav-link").forEach((button) => button.addEventListen
 ["#searchInput", "#statusFilter", "#tableFilter", "#sortBy"].forEach((selector) => $(selector).addEventListener("input", render));
 $("#clearFilters").addEventListener("click", () => { $("#searchInput").value = ""; $("#statusFilter").value = "all"; $("#tableFilter").value = "all"; $("#sortBy").value = "newest"; selectedTable = "all"; render(); });
 $("#tableList").addEventListener("click", (event) => { const button = event.target.closest("[data-table]"); if (!button) return; const table = button.dataset.table; selectedTable = table; $("#tableFilter").value = table; $("#orderTable").value = table; render(); });
-$("#openCreateModal").addEventListener("click", () => $("#orderModal").showModal());
+$("#openCreateModal").addEventListener("click", () => openOrderModal());
 $("#closeModal").addEventListener("click", () => $("#orderModal").close());
 $("#cancelModal").addEventListener("click", () => $("#orderModal").close());
-$("#orderForm").addEventListener("submit", (event) => { event.preventDefault(); const items = $("#orderItems").value.split(",").map((item) => item.trim()).filter(Boolean); orders.unshift({ id: Math.max(...orders.map((order) => order.id)) + 1, table: Number($("#orderTable").value), items, note: $("#orderNote").value.trim(), status: "new", createdAt: new Date().toISOString(), completedAt: null }); event.target.reset(); $("#orderModal").close(); setView("active"); });
-$("#orderBoard").addEventListener("click", (event) => { const button = event.target.closest("[data-action]"); if (!button) return; const order = orders.find((item) => item.id === Number(button.dataset.id)); const action = button.dataset.action; if (action === "advance") order.status = workflow[workflow.indexOf(order.status) + 1]; if (action === "complete") { order.status = "completed"; order.completedAt = new Date().toISOString(); } if (action === "delete" && window.confirm(`Delete order #${order.id}?`)) orders = orders.filter((item) => item !== order); if (action === "edit") { const note = window.prompt("Kitchen note", order.note); if (note !== null) order.note = note.trim(); } render(); });
+$("#orderForm").addEventListener("submit", (event) => { event.preventDefault(); const items = $("#orderItems").value.split(",").map((item) => item.trim()).filter(Boolean); const table = Number($("#orderTable").value); const note = $("#orderNote").value.trim(); if (editingOrderId) { const order = orders.find((item) => item.id === editingOrderId); order.table = table; order.items = items; order.note = note; } else { orders.unshift({ id: Math.max(...orders.map((order) => order.id)) + 1, table, items, note, status: "new", createdAt: new Date().toISOString(), completedAt: null }); } event.target.reset(); $("#orderModal").close(); editingOrderId = null; setView("active"); });
+$("#orderBoard").addEventListener("click", (event) => { const button = event.target.closest("[data-action]"); if (!button) return; const order = orders.find((item) => item.id === Number(button.dataset.id)); const action = button.dataset.action; if (action === "advance") order.status = workflow[workflow.indexOf(order.status) + 1]; if (action === "complete") { order.status = "completed"; order.completedAt = new Date().toISOString(); } if (action === "delete" && window.confirm(`Delete order #${order.id}?`)) orders = orders.filter((item) => item !== order); if (action === "edit") { openOrderModal(order); return; } render(); });
