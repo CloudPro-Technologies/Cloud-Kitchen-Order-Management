@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Cloud Kitchen order management dashboard" />
+    <title>Cloud Kitchen | Order Management</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./css/dashboard.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#dashboard" aria-label="Cloud Kitchen dashboard">
+          <span class="brand-mark">CK</span>
+          <span>Cloud Kitchen<small>ORDER MANAGEMENT</small></span>
+        </a>
+
+        <nav class="main-nav" aria-label="Main navigation">
+          <button class="nav-link active" data-view="active"><span>▦</span> Kitchen board</button>
+          <button class="nav-link" data-view="completed"><span>✓</span> Completed orders</button>
+        </nav>
+
+        <section class="tables-panel" aria-labelledby="tables-title">
+          <div class="section-heading">
+            <h2 id="tables-title">Dining tables</h2><span>5 tables</span>
+          </div>
+          <p class="table-hint">Select a table to create or view its current order.</p>
+          <div class="table-list" id="tableList"></div>
+        </section>
+
+        <div class="waiter-card">
+          <span class="avatar">J</span>
+          <div><strong>Jay, Waiter</strong><small>On shift</small></div>
+          <span class="online-dot" aria-label="Online"></span>
+        </div>
+      </aside>
+
+      <main class="main-content" id="dashboard">
+        <header class="page-header">
+          <div>
+            <p class="eyebrow" id="today"></p>
+            <h1>Kitchen overview</h1>
+            <p class="subtitle" id="headerSummary">Keep every table moving smoothly.</p>
+          </div>
+          <button class="primary-button" id="openCreateModal"><span>＋</span> Create order</button>
+        </header>
+
+        <section class="stats" aria-label="Order summary">
+          <article><span class="stat-label">Active orders</span><strong id="activeCount">0</strong><small id="activeNote">Across 5 tables</small></article>
+          <article><span class="stat-label">Ready to serve</span><strong id="readyCount">0</strong><small>Awaiting collection</small></article>
+          <article><span class="stat-label">Completed today</span><strong id="completedCount">0</strong><small>Orders served</small></article>
+        </section>
+
+        <section class="toolbar" aria-label="Order filters">
+          <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="Search order, table, or item" /></label>
+          <label class="select-wrap"><span class="visually-hidden">Filter by status</span><select id="statusFilter"><option value="all">All statuses</option><option value="new">New</option><option value="confirmed">Confirmed</option><option value="preparing">Preparing</option><option value="ready">Ready</option></select></label>
+          <label class="select-wrap"><span class="visually-hidden">Filter by table</span><select id="tableFilter"><option value="all">All tables</option></select></label>
+          <label class="select-wrap"><span class="visually-hidden">Sort orders</span><select id="sortBy"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="table">Table number</option><option value="status">Status</option></select></label>
+          <button class="text-button" id="clearFilters">Clear filters</button>
+        </section>
+
+        <section class="order-area">
+          <div class="view-heading"><div><h2 id="viewTitle">Active kitchen board</h2><p id="viewDescription">Orders in progress, grouped by kitchen status.</p></div><span class="result-count" id="resultCount"></span></div>
+          <div class="order-board" id="orderBoard"></div>
+          <div class="empty-state hidden" id="emptyState"><span>☕</span><h2>No orders found</h2><p>Try clearing your filters or create a new order.</p></div>
+        </section>
+      </main>
+    </div>
+
+    <dialog class="order-modal" id="orderModal">
+      <form id="orderForm">
+        <div class="modal-header"><div><p class="eyebrow">NEW KITCHEN TICKET</p><h2>Create an order</h2></div><button class="icon-button" type="button" id="closeModal" aria-label="Close">×</button></div>
+        <label>Table <select id="orderTable" required></select></label>
+        <label>Items <textarea id="orderItems" required placeholder="Example: 2 × Veg burger, 1 × fries"></textarea><small>Separate items with commas.</small></label>
+        <label>Kitchen note <input id="orderNote" type="text" placeholder="Example: No onions in burger" /></label>
+        <div class="modal-actions"><button class="secondary-button" type="button" id="cancelModal">Cancel</button><button class="primary-button" type="submit">Create order</button></div>
+      </form>
+    </dialog>
+
+    <script src="./js/dashboard.js"></script>
+  </body>
+</html>
