@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Single-kitchen order management application",
   "private": true,
+  "engines": {
+    "node": ">=20"
+  },
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

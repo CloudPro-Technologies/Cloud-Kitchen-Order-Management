@@ -1,19 +1,37 @@
 const tables = [1, 2, 3, 4, 5];
 const workflow = ["new", "confirmed", "preparing", "ready"];
 const statusLabel = { new: "New", confirmed: "Confirmed", preparing: "Preparing", ready: "Ready", completed: "Completed" };
+
 let activeView = "active";
 let selectedTable = "all";
 let editingOrderId = null;
-let orders = [
-  { id: 1042, table: 1, items: ["2 × Veg burger", "1 × Masala fries"], note: "No onions in one burger", status: "new", createdAt: "2026-12-02T12:32:00", completedAt: null },
-  { id: 1041, table: 3, items: ["1 × Paneer wrap", "2 × Iced tea"], note: "", status: "confirmed", createdAt: "2026-12-02T12:26:00", completedAt: null },
-  { id: 1040, table: 5, items: ["1 × Chicken rice bowl", "1 × Lemon soda"], note: "Extra spicy", status: "preparing", createdAt: "2026-12-02T12:19:00", completedAt: null },
-  { id: 1039, table: 2, items: ["2 × Classic pasta"], note: "", status: "ready", createdAt: "2026-12-02T12:14:00", completedAt: null },
-  { id: 1038, table: 4, items: ["1 × Veg burger", "1 × Cold coffee"], note: "", status: "completed", createdAt: "2026-12-02T11:40:00", completedAt: "2026-12-02T12:02:00" }
-];
+let orders = [];
 
 const $ = (selector) => document.querySelector(selector);
 const formatTime = (value) => new Intl.DateTimeFormat("en-AU", { hour: "numeric", minute: "2-digit" }).format(new Date(value));
+const escapeHtml = (value) => String(value).replace(/[&<>'"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[character]);
+
+async function apiRequest(url, options = {}) {
+  const response = await fetch(url, options);
+  const contentType = response.headers.get("content-type") || "";
+  const data = contentType.includes("application/json") ? await response.json() : null;
+
+  if (!response.ok) {
+    const details = data?.details?.join(" ");
+    throw new Error(details || data?.error || "Something went wrong. Please try again.");
+  }
+
+  return data;
+}
+
+async function reloadOrders() {
+  orders = await apiRequest("/api/orders");
+  render();
+}
+
+function showError(error) {
+  window.alert(error.message || "Something went wrong. Please try again.");
+}
 
 function populateTableOptions() {
   const options = tables.map((table) => `<option value="${table}">Table ${table}</option>`).join("");
@@ -42,11 +60,12 @@ function visibleOrders() {
 }
 
 function card(order) {
-  const nextIndex = workflow.indexOf(order.status) + 1;
-  const next = workflow[nextIndex];
-  const action = order.status === "ready" ? `<button class="complete-action" data-action="complete" data-id="${order.id}">Complete</button>` : `<button data-action="advance" data-id="${order.id}">Mark ${statusLabel[next]}</button>`;
+  const nextStatus = workflow[workflow.indexOf(order.status) + 1];
+  const statusAction = order.status === "ready"
+    ? `<button class="complete-action" data-action="complete" data-id="${order.id}">Complete</button>`
+    : `<button data-action="advance" data-id="${order.id}">Mark ${statusLabel[nextStatus]}</button>`;
   const editAction = ["ready", "completed"].includes(order.status) ? "" : `<button data-action="edit" data-id="${order.id}">Edit</button>`;
-  return `<article class="order-card"><div class="order-card-header"><span class="order-number">#${order.id}</span><span class="table-tag">TABLE ${order.table}</span></div><ul class="order-items">${order.items.map((item) => `<li>${item}</li>`).join("")}</ul>${order.note ? `<div class="order-note">Note: ${order.note}</div>` : ""}<p class="order-time">${order.status === "completed" ? `Completed ${formatTime(order.completedAt)}` : `Created ${formatTime(order.createdAt)}`}</p><div class="card-actions">${editAction}<button data-action="delete" data-id="${order.id}">Delete</button>${activeView === "active" ? action : ""}</div></article>`;
+  return `<article class="order-card"><div class="order-card-header"><span class="order-number">#${order.id}</span><span class="table-tag">TABLE ${order.table}</span></div><ul class="order-items">${order.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>${order.note ? `<div class="order-note">Note: ${escapeHtml(order.note)}</div>` : ""}<p class="order-time">${order.status === "completed" ? `Completed ${formatTime(order.completedAt)}` : `Created ${formatTime(order.createdAt)}`}</p><div class="card-actions">${editAction}<button data-action="delete" data-id="${order.id}">Delete</button>${activeView === "active" ? statusAction : ""}</div></article>`;
 }
 
 function renderOrders() {
@@ -56,10 +75,12 @@ function renderOrders() {
   $("#emptyState").classList.toggle("hidden", filtered.length > 0);
   board.classList.toggle("hidden", filtered.length === 0);
   $("#resultCount").textContent = `${filtered.length} order${filtered.length === 1 ? "" : "s"}`;
+
   if (activeView === "completed") {
     board.innerHTML = `<div class="order-column completed-column"><div class="column-title"><span><i class="status-dot dot-ready"></i>Completed orders</span><span>${filtered.length}</span></div><div class="card-stack">${filtered.map(card).join("")}</div></div>`;
     return;
   }
+
   board.innerHTML = workflow.map((status) => {
     const columnOrders = filtered.filter((order) => order.status === status);
     return `<section class="order-column"><div class="column-title"><span><i class="status-dot dot-${status}"></i>${statusLabel[status]}</span><span>${columnOrders.length}</span></div><div class="card-stack">${columnOrders.map(card).join("")}</div></section>`;
@@ -74,7 +95,12 @@ function renderStats() {
   $("#headerSummary").textContent = active.length ? `${active.length} active order${active.length === 1 ? "" : "s"} across the kitchen.` : "All tables are currently clear.";
 }
 
-function render() { renderTables(); renderOrders(); renderStats(); }
+function render() {
+  renderTables();
+  renderOrders();
+  renderStats();
+}
+
 function openOrderModal(order = null) {
   editingOrderId = order?.id ?? null;
   $("#orderForm").reset();
@@ -83,6 +109,7 @@ function openOrderModal(order = null) {
   $("#modalEyebrow").textContent = order ? `EDITING ORDER #${order.id}` : "NEW KITCHEN TICKET";
   $("#modalTitle").textContent = order ? "Edit order" : "Create an order";
   $("#orderSubmit").textContent = order ? "Save changes" : "Create order";
+
   if (order) {
     $("#orderTable").value = String(order.table);
     $("#orderItems").value = order.items.join(", ");
@@ -90,8 +117,10 @@ function openOrderModal(order = null) {
   } else if (selectedTable !== "all") {
     $("#orderTable").value = selectedTable;
   }
+
   $("#orderModal").showModal();
 }
+
 function setView(view) {
   activeView = view;
   $("#statusFilter").parentElement.classList.toggle("hidden", view === "completed");
@@ -102,20 +131,14 @@ function setView(view) {
 }
 
 function updateCurrentDateTime() {
-  $("#today").textContent = new Intl.DateTimeFormat("en-AU", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    hour: "numeric",
-    minute: "2-digit",
-    second: "2-digit"
-  }).format(new Date());
+  $("#today").textContent = new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", second: "2-digit" }).format(new Date());
 }
 
 updateCurrentDateTime();
 setInterval(updateCurrentDateTime, 1000);
 populateTableOptions();
 render();
+reloadOrders().catch(showError);
 
 document.querySelectorAll(".nav-link").forEach((button) => button.addEventListener("click", () => setView(button.dataset.view)));
 ["#searchInput", "#statusFilter", "#tableFilter", "#sortBy"].forEach((selector) => $(selector).addEventListener("input", render));
@@ -124,5 +147,52 @@ $("#tableList").addEventListener("click", (event) => { const button = event.targ
 $("#openCreateModal").addEventListener("click", () => openOrderModal());
 $("#closeModal").addEventListener("click", () => $("#orderModal").close());
 $("#cancelModal").addEventListener("click", () => $("#orderModal").close());
-$("#orderForm").addEventListener("submit", (event) => { event.preventDefault(); const items = $("#orderItems").value.split(",").map((item) => item.trim()).filter(Boolean); const table = Number($("#orderTable").value); const note = $("#orderNote").value.trim(); if (editingOrderId) { const order = orders.find((item) => item.id === editingOrderId); order.table = table; order.items = items; order.note = note; } else { orders.unshift({ id: Math.max(...orders.map((order) => order.id)) + 1, table, items, note, status: "new", createdAt: new Date().toISOString(), completedAt: null }); } event.target.reset(); $("#orderModal").close(); editingOrderId = null; setView("active"); });
-$("#orderBoard").addEventListener("click", (event) => { const button = event.target.closest("[data-action]"); if (!button) return; const order = orders.find((item) => item.id === Number(button.dataset.id)); const action = button.dataset.action; if (action === "advance") order.status = workflow[workflow.indexOf(order.status) + 1]; if (action === "complete") { order.status = "completed"; order.completedAt = new Date().toISOString(); } if (action === "delete" && window.confirm(`Delete order #${order.id}?`)) orders = orders.filter((item) => item !== order); if (action === "edit") { openOrderModal(order); return; } render(); });
+
+$("#orderForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const items = $("#orderItems").value.split(",").map((item) => item.trim()).filter(Boolean);
+  const note = $("#orderNote").value.trim();
+
+  try {
+    if (editingOrderId) {
+      await apiRequest(`/api/orders/${editingOrderId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items, note }) });
+    } else {
+      await apiRequest("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ table: Number($("#orderTable").value), items, note }) });
+    }
+    event.target.reset();
+    $("#orderModal").close();
+    editingOrderId = null;
+    setView("active");
+    await reloadOrders();
+  } catch (error) {
+    showError(error);
+  }
+});
+
+$("#orderBoard").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-action]");
+  if (!button) return;
+  const id = Number(button.dataset.id);
+  const order = orders.find((item) => item.id === id);
+  const action = button.dataset.action;
+
+  if (action === "edit") {
+    openOrderModal(order);
+    return;
+  }
+  if (action === "delete" && !window.confirm(`Delete order #${id}?`)) return;
+
+  try {
+    if (action === "advance") {
+      const nextStatus = workflow[workflow.indexOf(order.status) + 1];
+      await apiRequest(`/api/orders/${id}/status`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: nextStatus }) });
+    }
+    if (action === "complete") {
+      await apiRequest(`/api/orders/${id}/status`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "completed" }) });
+    }
+    if (action === "delete") await apiRequest(`/api/orders/${id}`, { method: "DELETE" });
+    await reloadOrders();
+  } catch (error) {
+    showError(error);
+  }
+});
