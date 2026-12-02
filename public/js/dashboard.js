@@ -44,12 +44,14 @@ function card(order) {
   const nextIndex = workflow.indexOf(order.status) + 1;
   const next = workflow[nextIndex];
   const action = order.status === "ready" ? `<button class="complete-action" data-action="complete" data-id="${order.id}">Complete</button>` : `<button data-action="advance" data-id="${order.id}">Mark ${statusLabel[next]}</button>`;
-  return `<article class="order-card"><div class="order-card-header"><span class="order-number">#${order.id}</span><span class="table-tag">TABLE ${order.table}</span></div><ul class="order-items">${order.items.map((item) => `<li>${item}</li>`).join("")}</ul>${order.note ? `<div class="order-note">Note: ${order.note}</div>` : ""}<p class="order-time">${order.status === "completed" ? `Completed ${formatTime(order.completedAt)}` : `Created ${formatTime(order.createdAt)}`}</p><div class="card-actions"><button data-action="edit" data-id="${order.id}">Edit</button><button data-action="delete" data-id="${order.id}">Delete</button>${activeView === "active" ? action : ""}</div></article>`;
+  const editAction = ["ready", "completed"].includes(order.status) ? "" : `<button data-action="edit" data-id="${order.id}">Edit</button>`;
+  return `<article class="order-card"><div class="order-card-header"><span class="order-number">#${order.id}</span><span class="table-tag">TABLE ${order.table}</span></div><ul class="order-items">${order.items.map((item) => `<li>${item}</li>`).join("")}</ul>${order.note ? `<div class="order-note">Note: ${order.note}</div>` : ""}<p class="order-time">${order.status === "completed" ? `Completed ${formatTime(order.completedAt)}` : `Created ${formatTime(order.createdAt)}`}</p><div class="card-actions">${editAction}<button data-action="delete" data-id="${order.id}">Delete</button>${activeView === "active" ? action : ""}</div></article>`;
 }
 
 function renderOrders() {
   const filtered = visibleOrders();
   const board = $("#orderBoard");
+  board.classList.toggle("completed-board", activeView === "completed");
   $("#emptyState").classList.toggle("hidden", filtered.length > 0);
   board.classList.toggle("hidden", filtered.length === 0);
   $("#resultCount").textContent = `${filtered.length} order${filtered.length === 1 ? "" : "s"}`;
